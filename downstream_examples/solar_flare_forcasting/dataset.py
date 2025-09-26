@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 
 from surya.datasets.helio import HelioNetCDFDataset
 
@@ -58,7 +58,8 @@ class SolarFlareDataset(HelioNetCDFDataset):
             random_vert_flip=random_vert_flip,
         )
 
-        self.index = self.index.join(self.flare_index, how="inner", validate="one_to_one")
+        cols_to_add = [c for c in self.flare_index.columns if c not in self.index.columns]
+        self.index = self.index.join(self.flare_index[cols_to_add], how="inner", validate="one_to_one")
 
     def filter_valid_indices(self) -> list:
         valid_indices = super().filter_valid_indices()
@@ -74,3 +75,4 @@ class SolarFlareDataset(HelioNetCDFDataset):
         data["label"] = self.index.loc[reference_timestep, "label_max"]
 
         return data, metadata
+

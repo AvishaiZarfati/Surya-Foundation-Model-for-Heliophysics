@@ -12,9 +12,10 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from surya.datasets.helio import HelioNetCDFDataset, inverse_transform_single_channel
+from surya.datasets.helio import HelioNetCDFDataset
 from surya.models.helio_spectformer import HelioSpectFormer
 from surya.utils.data import build_scalers, custom_collate_fn
+from surya.datasets.transformations import StandardScaler
 
 REFERENCE_LOSS = np.array(
     [
@@ -148,7 +149,7 @@ def dataloader(dataset) -> DataLoader:
         dataset,
         shuffle=False,
         batch_size=1,
-        num_workers=2,
+        num_workers=0,
         prefetch_factor=None,
         pin_memory=True,
         drop_last=False,
@@ -291,19 +292,14 @@ def test_surya_20140107(model: HelioSpectFormer, dataloader: DataLoader, caplog)
 
     logger.info("Preparing visualization")
     plot_data = sorted(plot_data, key=lambda data_returned: data_returned[0].timestamp)
-    means, stds, epsilons, sl_scale_factors = dataloader.dataset.transformation_inputs()
+    scalers = dataloader.dataset.scalers
     c_idx = SDO_CHANNELS.index("aia94")
+    scaler = scalers["aia94"]
     vmin = float("-inf")
     vmax = float("inf")
     for j in range(8):
         for sdo_image in plot_data[j]:
-            sdo_image.data = inverse_transform_single_channel(
-                sdo_image.data,
-                mean=means[c_idx],
-                std=stds[c_idx],
-                epsilon=epsilons[c_idx],
-                sl_scale_factor=sl_scale_factors[c_idx],
-            )
+            sdo_image.data = scaler.inverse_signum_log_transform(sdo_image.data)
             vmin = max(vmin, sdo_image.data.min())
             vmax = min(vmax, np.quantile(sdo_image.data, 0.99))
 

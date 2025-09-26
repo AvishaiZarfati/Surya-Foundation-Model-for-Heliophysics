@@ -1,0 +1,14 @@
+data:
+  train_data_path: ./assets/sdo_validate.csv
+  valid_data_path: ./assets/surya-bench-flare-forecasting/val.csv
+  test_data_path: ./assets/surya-bench-flare-forecasting/test.csv
+  scalers_path: ../../common_data/scalers.yaml
+optimizer:
+  max_epochs: 5
+iters_per_epoch_train: 1000
+iters_per_epoch_valid: 200
+validate_after_epoch: 1
+dtype: float16
+iters_grad_accum: 1
+visualization_samples: 0
+path_experiment: checkpoints

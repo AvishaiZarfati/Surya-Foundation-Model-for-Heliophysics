@@ -1,0 +1,137 @@
+CALL build_scalers()
+ -> ERROR: TypeError("build_scalers() missing 1 required positional argument: 'info'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: build_scalers() missing 1 required positional argument: 'info'
+
+CALL build_scalers()
+ -> ERROR: TypeError("build_scalers() missing 1 required positional argument: 'info'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: build_scalers() missing 1 required positional argument: 'info'
+
+CALL get_dataloaders(config=dict, scalers=NoneType)
+ -> ERROR: TypeError("RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\finetune.py", line 370, in get_dataloaders
+    train_dataset = SolarFlareDataset(
+                    ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\dataset.py", line 45, in __init__
+    super().__init__(
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\surya\datasets\helio.py", line 251, in __init__
+    self.masker = RandomChannelMaskerTransform(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'
+
+CALL get_dataloaders(config=dict, scalers=NoneType)
+ -> ERROR: TypeError("RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\finetune.py", line 370, in get_dataloaders
+    train_dataset = SolarFlareDataset(
+                    ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\dataset.py", line 45, in __init__
+    super().__init__(
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\surya\datasets\helio.py", line 251, in __init__
+    self.masker = RandomChannelMaskerTransform(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'
+
+CALL get_dataloaders(config=dict, scalers=NoneType)
+ -> ERROR: TypeError("RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\finetune.py", line 370, in get_dataloaders
+    train_dataset = SolarFlareDataset(
+                    ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\dataset.py", line 45, in __init__
+    super().__init__(
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\surya\datasets\helio.py", line 251, in __init__
+    self.masker = RandomChannelMaskerTransform(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'
+
+CALL get_dataloaders(config=dict, scalers=NoneType)
+ -> ERROR: TypeError("RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\finetune.py", line 370, in get_dataloaders
+    train_dataset = SolarFlareDataset(
+                    ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\dataset.py", line 45, in __init__
+    super().__init__(
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\surya\datasets\helio.py", line 251, in __init__
+    self.masker = RandomChannelMaskerTransform(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'
+
+CALL get_dataloaders(config=dict, scalers=NoneType)
+ -> ERROR: TypeError("RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\finetune.py", line 370, in get_dataloaders
+    train_dataset = SolarFlareDataset(
+                    ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\dataset.py", line 45, in __init__
+    super().__init__(
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\surya\datasets\helio.py", line 251, in __init__
+    self.masker = RandomChannelMaskerTransform(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RandomChannelMaskerTransform.__init__() got an unexpected keyword argument 'num_channels'
+
+CALL get_dataloaders(config=dict)
+ -> ERROR: TypeError("get_dataloaders() missing 1 required positional argument: 'scalers'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: get_dataloaders() missing 1 required positional argument: 'scalers'
+
+CALL get_dataloaders(config=dict)
+ -> ERROR: TypeError("get_dataloaders() missing 1 required positional argument: 'scalers'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: get_dataloaders() missing 1 required positional argument: 'scalers'
+
+CALL get_dataloaders()
+ -> ERROR: TypeError("get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'
+
+CALL get_dataloaders()
+ -> ERROR: TypeError("get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'
+
+CALL get_dataloaders()
+ -> ERROR: TypeError("get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'")
+Traceback (most recent call last):
+  File "C:\Users\zavis\PycharmProjects\Surya\Surya\downstream_examples\solar_flare_forcasting\eval_from_ckpt.py", line 27, in _try_call_logging
+    out = fn(**args)
+          ^^^^^^^^^^
+TypeError: get_dataloaders() missing 2 required positional arguments: 'config' and 'scalers'
+
+FINAL: dataloaders still None

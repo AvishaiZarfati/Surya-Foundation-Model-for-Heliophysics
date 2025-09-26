@@ -2,6 +2,9 @@
 __pycache__/
 *.py[codz]
 *$py.class
+# Model weights - allow specific fine-tuned models
+!epoch_19.pth
+# Exclude other model files
 *.pth
 *.pt
 # C extensions

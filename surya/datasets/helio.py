@@ -1,60 +1,12 @@
-import os
-import sys
-import random
-from datetime import datetime
-import torch
+from torch.utils.data import Dataset
 import numpy as np
+import pandas as pd
+import os
+from datetime import datetime
+import random
 import skimage.measure
 import xarray as xr
-import pandas as pd
-from logging import Logger
-from torch.utils.data import Dataset
-from surya.utils.distributed import get_rank
 from surya.utils.log import create_logger
-from functools import cache
-
-from numba import njit, prange
-
-import hdf5plugin
-
-
-@njit(parallel=True)
-def fast_transform(data, means, stds, sl_scale_factors, epsilons):
-    """
-    Implements signum log transform using numba for speed
-    Notes:
-    - This must reside outside the class definition from which it is called.
-    - We used this function during pretraining for faster data loading. On select
-      GPU clusters it leads to the system hanging however when data loading happens
-      outside the GPU thread. See below for a non-numba-enhanced version.
-
-    Args:
-        data: Numpy array of shape C, H, W
-        means: Numpy array of shape C. Mean per channel.
-        stds: Numpy array of shape C. Standard deviation per channel.
-        sl_scale_factors: Numpy array of shape C. Signum-log scale factors.
-        epsilons: Numpy array of shape C. Constant to avoid zero division.
-
-    Returns:
-        Numpy array of shape C, H, W.
-    """
-    C, H, W = data.shape
-    out = np.empty((C, H, W), dtype=np.float32)
-    for c in prange(C):
-        mean = means[c]
-        std = stds[c]
-        eps = epsilons[c]
-        sl_scale_factor = sl_scale_factors[c]
-        for i in range(H):
-            for j in range(W):
-                val = data[c, i, j]
-                val = val * sl_scale_factor
-                if val >= 0:
-                    val = np.log1p(val)
-                else:
-                    val = -np.log1p(-val)
-                out[c, i, j] = (val - mean) / (std + eps)
-    return out
 
 def transform(
         data: np.ndarray,
@@ -87,104 +39,41 @@ def transform(
     data = (data - means) / (stds + epsilons)
 
     return data
-
-@njit(parallel=True)
-def inverse_fast_transform(data, means, stds, sl_scale_factors, epsilons):
-    """
-    Implements inverse signum log transform using numba for speed
-
-    Args:
-        data: Numpy array of shape C, H, W
-        means: Numpy array of shape C. Mean per channel.
-        stds: Numpy array of shape C. Standard deviation per channel.
-        sl_scale_factors: Numpy array of shape C. Signum-log scale factors.
-        epsilons: Numpy array of shape C. Constant to avoid zero division.
-
-    Returns:
-        Numpy array of shape C, H, W.
-    """
-    C, H, W = data.shape
-    out = np.empty((C, H, W), dtype=np.float32)
-
-    for c in prange(C):
-        mean = means[c]
-        std = stds[c]
-        eps = epsilons[c]
-        sl_scale_factor = sl_scale_factors[c]
-
-        for i in range(H):
-            for j in range(W):
-                val = data[c, i, j]
-                val = val * (std + eps) + mean
-
-                if val >= 0:
-                    val = np.expm1(val)
-                else:
-                    val = -np.expm1(-val)
-
-                val = val / sl_scale_factor
-
-                out[c, i, j] = val
-
-    return out
-
-
-def inverse_transform_single_channel(data, mean, std, sl_scale_factor, epsilon):
-    """
-    Implements inverse signum log transform.
-
-    Args:
-        data: Numpy array of shape C, H, W
-        means: Numpy array of shape C. Mean per channel.
-        stds: Numpy array of shape C. Standard deviation per channel.
-        sl_scale_factors: Numpy array of shape C. Signum-log scale factors.
-        epsilons: Numpy array of shape C. Constant to avoid zero division.
-
-    Returns:
-        Numpy array of shape C, H, W.
-    """
-    data = data * (std + epsilon) + mean
-
-    data = np.sign(data) * np.expm1(np.abs(data))
-
-    data = data / sl_scale_factor
-
-    return data
-
-
 class RandomChannelMaskerTransform:
-    def __init__(
-        self, num_channels, num_mask_aia_channels, phase, drop_hmi_probability
-    ):
+    def __init__(self,
+                 num_channels: int,
+                 num_mask_aia_channels: int,
+                 phase: str = "train",
+                 drop_hmi_probability: float = 0.0):
         """
-        Initialize the RandomChannelMaskerTransform class as a transform.
+        Simple channel masker.
 
-        Args:
-        - num_channels: Total number of channels in the input (3rd dimension of
-          the tensor).
-        - num_mask_aia_channels: Number of channels to randomly mask.
+        Multiplies the input by a [C,1,1,1] mask that zeroes a random subset
+        of channels (typically AIA), and can optionally drop the HMI channel
+        with a given probability. Expects input shaped [C, T, H, W].
         """
         self.num_channels = num_channels
         self.num_mask_aia_channels = num_mask_aia_channels
+        self.phase = phase
         self.drop_hmi_probability = drop_hmi_probability
 
     def __call__(self, input_tensor):
-        C, T, H, W = input_tensor.shape  # Unpacking the correct 5 dimensions
+        import random, torch
+        # input_tensor is [C, T, H, W]
+        C = input_tensor.shape[0]
+        k = max(0, min(self.num_mask_aia_channels, C))  # clamp
+        mask = torch.ones((C, 1, 1, 1), dtype=input_tensor.dtype, device=input_tensor.device)
 
-        # Randomly select channels to mask
-        channels_to_mask = random.sample(range(C), self.num_mask_aia_channels)
+        if self.phase == "train" and k > 0:
+            channels_to_mask = random.sample(range(C), k)
+            mask[channels_to_mask] = 0
 
-        # Create an in-place mask of shape [1, 1, num_channels, 1, 1]
-        mask = torch.ones((C, 1, 1, 1))
-        mask[channels_to_mask, ...] = 0  # Set selected channels to zero
+        if self.phase == "train" and self.drop_hmi_probability > 0:
+            if random.random() < self.drop_hmi_probability:
+                # If your convention puts HMI last, this will drop it.
+                mask[-1] = 0
 
-        # Apply the mask in-place for memory efficiency
-        masked_tensor = input_tensor * mask  # Modify input_tensor directly
-
-        if self.drop_hmi_probability > random.random():
-            masked_tensor[-1, ...] = 0
-
-        return masked_tensor
+        return input_tensor * mask
 
 
 class HelioNetCDFDataset(Dataset):
@@ -207,7 +96,6 @@ class HelioNetCDFDataset(Dataset):
     time_delta_input_minutes and time_delta_target_minutes can be reached from it
     are present.
     """
-
     def __init__(
         self,
         index_path: str,
@@ -224,46 +112,42 @@ class HelioNetCDFDataset(Dataset):
         pooling: int | None = None,
         random_vert_flip: bool = False,
     ):
-        self.scalers = scalers
-        self.phase = phase
-        self.channels = channels
-        self.num_mask_aia_channels = num_mask_aia_channels
-        self.drop_hmi_probability = drop_hmi_probability
+        # Store args
+        self.index_path = index_path
+        self.time_delta_input_minutes = time_delta_input_minutes
+        self.time_delta_target_minutes = time_delta_target_minutes
         self.n_input_timestamps = n_input_timestamps
         self.rollout_steps = rollout_steps
+        self.scalers = scalers
+        self.num_mask_aia_channels = num_mask_aia_channels
+        self.drop_hmi_probability = drop_hmi_probability
         self.use_latitude_in_learned_flow = use_latitude_in_learned_flow
+        self.phase = phase
         self.pooling = pooling if pooling is not None else 1
         self.random_vert_flip = random_vert_flip
-
-        if self.channels is None:
-            # AIA + HMI channels
-            self.channels = [
-                "0094",
-                "0131",
-                "0171",
-                "0193",
-                "0211",
-                "0304",
-                "0335",
-                "hmi",
-            ]
+    
+        # Default channels (AIA + HMI) if None
+        if channels is None:
+            channels = ["0094","0131","0171","0193","0211","0304","0335","hmi"]
+        self.channels = channels
         self.in_channels = len(self.channels)
-
-        self.masker = RandomChannelMaskerTransform(
-            num_channels=self.in_channels,
-            num_mask_aia_channels=self.num_mask_aia_channels,
-            phase=self.phase,
-            drop_hmi_probability=self.drop_hmi_probability,
-        )
-
-        # Convert time delta to numpy timedelta64
-        self.time_delta_input_minutes = sorted(
-            np.timedelta64(t, "m") for t in time_delta_input_minutes
-        )
-        self.time_delta_target_minutes = [
-            np.timedelta64(iroll * time_delta_target_minutes, "m")
-            for iroll in range(1, rollout_steps + 2)
-        ]
+    
+        # Prepare masker (works with your patched RandomChannelMaskerTransform)
+        try:
+            self.masker = RandomChannelMaskerTransform(
+                num_channels=self.in_channels,
+                num_mask_aia_channels=self.num_mask_aia_channels,
+                phase=self.phase,
+                drop_hmi_probability=self.drop_hmi_probability,
+            )
+        except NameError:
+            self.masker = None
+    
+        # Placeholders filled later
+        self.index = None
+        self.valid_indices = None
+        self.logger = None
+        self.rank = 0
 
         # Create the index
         self.index = pd.read_csv(index_path)
@@ -278,38 +162,15 @@ class HelioNetCDFDataset(Dataset):
         self.valid_indices = self.filter_valid_indices()
         self.adjusted_length = len(self.valid_indices)
 
-        self.rank = get_rank()
-        self.logger: Logger | None = None
-
-    def create_logger(self):
-        """
-        Creates a logger attached to self.logger.
-        The logger is identified by SLURM job ID
-        as well as the data processes rank and process ID.
-        """
-        os.makedirs("logs/data", exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%dT%H%M%SZ")
-        pid = os.getpid()
-        self.logger = create_logger(
-            output_dir="logs/data",
-            dist_rank=self.rank,
-            name=f"{timestamp}_{self.rank:>03}_data_{self.phase}_{pid}",
-        )
+    def __len__(self):
+        return self.adjusted_length
 
     def filter_valid_indices(self):
-        """
-        Extracts timestamps from the index of self.index that define valid
-        samples.
-
-        Args:
-        Returns:
-            List of timestamps.
-        """
-
         valid_indices = []
         time_deltas = np.unique(
-            self.time_delta_input_minutes + self.time_delta_target_minutes
+            self.time_delta_input_minutes + [self.time_delta_target_minutes]
         )
+        time_deltas = pd.to_timedelta(time_deltas, unit='m')
 
         for reference_timestep in self.index.index:
             required_timesteps = reference_timestep + time_deltas
@@ -319,23 +180,7 @@ class HelioNetCDFDataset(Dataset):
 
         return valid_indices
 
-    def __len__(self):
-        return self.adjusted_length
-
     def __getitem__(self, idx: int) -> dict:
-        """
-        Args:
-            idx: Index of sample to load. (Pytorch standard.)
-        Returns:
-            Dictionary with following keys. The values are tensors with shape as follows:
-                ts (torch.Tensor):                C, T, H, W
-                time_delta_input (torch.Tensor):  T
-                input_latitude (torch.Tensor):    T
-                forecast (torch.Tensor):          C, L, H, W
-                lead_time_delta (torch.Tensor):   L
-                forecast_latitude (torch.Tensor): L
-            C - Channels, T - Input times, H - Image height, W - Image width, L - Lead time.
-        """
         if self.logger is None:
             self.create_logger()
             self.logger.info(f"HelioNetCDFDataset of length {self.__len__()}.")
@@ -363,31 +208,26 @@ class HelioNetCDFDataset(Dataset):
                 self.logger.info(f"Returning index {idx}.")
                 return sample
 
-    def _get_index_data(self, idx: int) -> dict:
-        """
-        Args:
-            idx: Index of sample to load. (Pytorch standard.)
-        Returns:
-            Dictionary with following keys. The values are tensors with shape as follows:
-                ts (torch.Tensor):                C, T, H, W
-                time_delta_input (torch.Tensor):  T
-                input_latitude (torch.Tensor):    T
-                forecast (torch.Tensor):          C, L, H, W
-                lead_time_delta (torch.Tensor):   L
-                forecast_latitude (torch.Tensor): L
-            C - Channels, T - Input times, H - Image height, W - Image width, L - Lead time.
-        """
-        # start_time = time.time()
+    def create_logger(self):
+        os.makedirs("logs/data", exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%dT%H%M%SZ")
+        pid = os.getpid()
+        self.logger = create_logger(
+            output_dir="logs/data",
+            dist_rank=self.rank,
+            name=f"{timestamp}_{self.rank:>03}_data_{self.phase}_{pid}",
+        )
 
+    def _get_index_data(self, idx: int) -> dict:
         time_deltas = np.array(
             sorted(
                 random.sample(
                     self.time_delta_input_minutes[:-1], self.n_input_timestamps - 1
                 )
             )
-            + [self.time_delta_input_minutes[-1]]
-            + self.time_delta_target_minutes
+            + [self.time_delta_target_minutes]
         )
+        time_deltas = pd.to_timedelta(time_deltas, unit='m')
         reference_timestep = self.valid_indices[idx]
         required_timesteps = reference_timestep + time_deltas
 
@@ -469,25 +309,18 @@ class HelioNetCDFDataset(Dataset):
         }, metadata
 
     def load_nc_data(
-        self, filepath: str, timestep: pd.Timestamp, channels: list[str]
+        self,
+        filepath: str,
+        timestep: pd.Timestamp,
+        channels: list[str]
     ) -> np.ndarray:
-        """
-        Args:
-            filepath: String or Pathlike. Points to NetCDF file to open.
-            timestep: Identifies timestamp to retrieve.
-        Returns:
-            Numpy array of shape (C, H, W).
-        """
         self.logger.info(f"Reading file {filepath}.")
-        
         with xr.open_dataset(
-            filepath, engine="h5netcdf", chunks=None, cache=False,
+            filepath, engine="h5netcdf"
         ) as ds:
-            data = ds[channels].to_array().load().to_numpy()
-        
+            data = ds[channels].to_array().values
         return data
 
-    @cache
     def transformation_inputs(self) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray):
         means = np.array([self.scalers[ch].mean for ch in self.channels])
         stds = np.array([self.scalers[ch].std for ch in self.channels])
@@ -499,26 +332,19 @@ class HelioNetCDFDataset(Dataset):
         return means, stds, epsilons, sl_scale_factors
 
     def transform_data(self, data: np.ndarray) -> np.ndarray:
-        """
-        Applies scalers.
-
-        Args:
-            data: Numpy array of shape (C, H, W)
-        Returns:
-            Tensor of shape (C, H, W). Data type float32.
-        Uses:
-                numba to speed up transform
-                tvk-srm-heliofm  environment cloned from srm-heliofm with numba added
-                tvk_dgx_slurm.sh  shell script modified to use new environment and new jobname
-                train_spectformer_dgx.yaml new jobname
-        """
         assert data.ndim == 3
 
         if self.pooling > 1:
             data = skimage.measure.block_reduce(
-                data, block_size=(1, self.pooling, self.pooling), func=np.mean
+                data,
+                block_size=(1, self.pooling, self.pooling),
+                func=np.mean
             )
 
         means, stds, epsilons, sl_scale_factors = self.transformation_inputs()
         result_np = transform(data, means, stds, sl_scale_factors, epsilons)
         return result_np
+
+    def __len__(self):
+        return len(self.valid_indices)
+

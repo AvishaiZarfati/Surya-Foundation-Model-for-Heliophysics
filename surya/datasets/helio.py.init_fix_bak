@@ -1,0 +1,58 @@
+from torch.utils.data import Dataset
+class RandomChannelMaskerTransform:
+    def __init__(self,
+                 num_channels: int,
+                 num_mask_aia_channels: int,
+                 phase: str = "train",
+                 drop_hmi_probability: float = 0.0):
+        """
+        Simple channel masker.
+
+        Multiplies the input by a [C,1,1,1] mask that zeroes a random subset
+        of channels (typically AIA), and can optionally drop the HMI channel
+        with a given probability. Expects input shaped [C, T, H, W].
+        """
+        self.num_channels = num_channels
+        self.num_mask_aia_channels = num_mask_aia_channels
+        self.phase = phase
+        self.drop_hmi_probability = drop_hmi_probability
+
+    def __call__(self, input_tensor):
+        import random, torch
+        # input_tensor is [C, T, H, W]
+        C = input_tensor.shape[0]
+        k = max(0, min(self.num_mask_aia_channels, C))  # clamp
+        mask = torch.ones((C, 1, 1, 1), dtype=input_tensor.dtype, device=input_tensor.device)
+
+        if self.phase == "train" and k > 0:
+            channels_to_mask = random.sample(range(C), k)
+            mask[channels_to_mask] = 0
+
+        if self.phase == "train" and self.drop_hmi_probability > 0:
+            if random.random() < self.drop_hmi_probability:
+                # If your convention puts HMI last, this will drop it.
+                mask[-1] = 0
+
+        return input_tensor * mask
+
+
+class HelioNetCDFDataset(Dataset):
+    """
+    PyTorch dataset to load a curated dataset from the NASA Solar Dynamics
+    Observatory (SDO) mission stored as NetCDF files, with handling for variable timesteps.
+
+    Internally maintains two databases. The first is `self.index`. This takes the
+    form
+                                                                        path  present
+        timestep
+        2011-01-01 00:00:00  /lustre/fs0/scratch/shared/data/2011/01/Arka_2...        1
+        2011-01-01 00:12:00  /lustre/fs0/scratch/shared/data/2011/01/Arka_2...        1
+        ...                                                                ...      ...
+        2012-11-30 23:48:00  /lustre/fs0/scratch/shared/data/2012/11/Arka_2...        1
+
+    The second is `self.valid_indices`. This is simply a list of timesteps -- entries
+    in the index of `self.index` -- which define valid samples. A sample is valid
+    when all timestamps that can be reached by entris in
+    time_delta_input_minutes and time_delta_target_minutes can be reached from it
+    are present.
+    """

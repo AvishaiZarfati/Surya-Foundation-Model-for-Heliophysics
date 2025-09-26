@@ -1,4 +1,4 @@
-import argparse
+﻿import argparse
 import sys
 import os
 
@@ -322,7 +322,7 @@ def get_model(config, wandb_logger) -> torch.nn.Module:
         print0("GPU is available")
         device = torch.cuda.current_device()
     else:
-        raise Exception("Training pipeline is not configured to run on CPU.")
+        print('WARN: CPU mode; proceeding for checkpoint load-only'); pass
 
     pretrained_path = config["pretrained_path"]
 
